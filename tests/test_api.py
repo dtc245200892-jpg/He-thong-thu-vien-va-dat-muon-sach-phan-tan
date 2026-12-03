@@ -9,7 +9,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.db import Base
 from app.main import app, get_session
-from app.models import Book, Reservation, User
+from app.models import Book, OutboxEvent, Reservation, User
 from app.services import process_reservation
 
 
@@ -74,6 +74,8 @@ def test_create_reservation_and_user_reservations_api():
     assert response.status_code == 202
     reservation_id = response.json()["id"]
     assert response.json()["status"] == "Pending"
+    with session_factory() as session:
+        assert session.query(OutboxEvent).filter_by(reservation_id=reservation_id).count() == 1
 
     detail = client.get(f"/reservations/{reservation_id}")
     assert detail.status_code == 200
@@ -82,6 +84,33 @@ def test_create_reservation_and_user_reservations_api():
     user_reservations = client.get("/users/1/reservations")
     assert user_reservations.status_code == 200
     assert len(user_reservations.json()) == 1
+    client.close()
+
+
+def test_create_endpoints_validate_input_and_reject_duplicates():
+    client, _ = make_api_client()
+
+    invalid_user = client.post("/users", json={"name": " ", "email": "not-an-email"})
+    assert invalid_user.status_code == 422
+
+    user_payload = {"name": "  Test User  ", "email": "test@example.com"}
+    created_user = client.post("/users", json=user_payload)
+    assert created_user.status_code == 201
+    assert created_user.json()["name"] == "Test User"
+    assert client.post("/users", json=user_payload).status_code == 409
+
+    book_payload = {
+        "title": "  Test Book ",
+        "author": " Test Author ",
+        "isbn": " TEST-ISBN ",
+        "total_copies": 1,
+    }
+    created_book = client.post("/books", json=book_payload)
+    assert created_book.status_code == 201
+    assert created_book.json()["title"] == "Test Book"
+    assert created_book.json()["isbn"] == "TEST-ISBN"
+    assert client.post("/books", json=book_payload).status_code == 409
+    assert client.post("/books", json={**book_payload, "title": " "}).status_code == 422
     client.close()
 
 

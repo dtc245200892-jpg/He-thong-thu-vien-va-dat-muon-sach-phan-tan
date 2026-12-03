@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class BookCreate(BaseModel):
@@ -8,6 +8,14 @@ class BookCreate(BaseModel):
     author: str = Field(min_length=1, max_length=160)
     isbn: str = Field(min_length=1, max_length=32)
     total_copies: int = Field(default=1, ge=0)
+
+    @field_validator("title", "author", "isbn")
+    @classmethod
+    def strip_required_text(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Gia tri khong duoc de trong")
+        return value
 
 
 class BookRead(BaseModel):
@@ -23,7 +31,15 @@ class BookRead(BaseModel):
 
 class UserCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
-    email: str = Field(min_length=3, max_length=255)
+    email: EmailStr = Field(max_length=255)
+
+    @field_validator("name")
+    @classmethod
+    def strip_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Ten khong duoc de trong")
+        return value
 
 
 class UserRead(BaseModel):

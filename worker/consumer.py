@@ -9,7 +9,7 @@ from sqlalchemy import select
 from app.config import RABBITMQ_URL, RESERVATION_QUEUE
 from app.db import Base, SessionLocal, engine
 from app.models import OutboxEvent
-from app.services import process_reservation
+from app.services import ReservationNotFound, process_reservation
 
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -52,14 +52,26 @@ def dispatch_outbox() -> None:
 def handle_message(channel, method, properties, body) -> None:
     try:
         payload = json.loads(body)
-        reservation_id = int(payload["reservation_id"])
+        reservation_id = payload["reservation_id"]
+        if type(reservation_id) is not int or reservation_id < 1:
+            raise ValueError("reservation_id phai la so nguyen duong")
+    except (json.JSONDecodeError, UnicodeDecodeError, KeyError, TypeError, ValueError) as error:
+        logger.warning("Message dat muon khong hop le; bo qua: %s", error)
+        channel.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
+        return
+
+    try:
         with SessionLocal() as session:
             result = process_reservation(session, reservation_id)
+    except ReservationNotFound:
+        logger.warning("Khong tim thay yeu cau #%s; bo qua message", reservation_id)
+        channel.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
+    except Exception:
+        logger.exception("Xu ly yeu cau #%s that bai; dua message vao hang doi lai", reservation_id)
+        channel.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
+    else:
         logger.info("Yeu cau #%s duoc xu ly: %s", reservation_id, result)
         channel.basic_ack(delivery_tag=method.delivery_tag)
-    except Exception:
-        logger.exception("Xu ly yeu cau dat muon that bai")
-        channel.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
 
 
 def consume_forever() -> None:
