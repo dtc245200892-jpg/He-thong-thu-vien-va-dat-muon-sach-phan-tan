@@ -22,6 +22,7 @@ Du lieu thu nghiem duoc tao khi API khoi dong: hai nguoi dung (ID 1, 2) va ba da
 - Tao sach va nguoi dung.
 - Gui yeu cau dat muon; trang thai ban dau la `Pending`.
 - Worker kiem tra ton kho, giam so ban con va chuyen sang `Reserved`, hoac chuyen sang `Rejected` neu het sach.
+- Message loi du lieu bi loai bo; loi xu ly tam thoi duoc dua lai vao queue de thu lai, tranh mat yeu cau.
 - Tra cuu trang thai yeu cau va danh sach yeu cau cua mot nguoi dung.
 - Chuyen `Reserved` sang `Borrowed`; chuyen `Borrowed` sang `Returned` va cong lai ton kho.
 - Outbox giup khong that lac yeu cau neu RabbitMQ tam thoi mat ket noi; xu ly message co tinh idempotent.
@@ -72,5 +73,6 @@ Test bao phu dat thanh cong, het ton, chuyen trang thai, du lieu can du va xu ly
 - Tra sach tu dong tang lai so ban kha dung.
 - Khong them sach hoac nguoi dung khi ISBN/email da ton tai.
 - Xac thuc gia tri dau vao sach va nguoi dung.
+- Email nguoi dung phai dung dinh dang; ten, ten sach, tac gia va ISBN khong duoc de trong hoac chi gom khoang trang.
 
 Docker Compose la cach chay day du ca PostgreSQL va RabbitMQ.
