@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Thư viện phân tán</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <span class="brand-mark">TL</span>
+          <div>
+            <strong>Thư viện</strong>
+            <small>Distributed Library</small>
+          </div>
+        </div>
+        <nav>
+          <button class="nav-item active" data-view="books">Danh mục sách</button>
+          <button class="nav-item" data-view="reservations">Phiếu mượn</button>
+          <button class="nav-item" data-view="management">Quản lý</button>
+        </nav>
+        <div class="service-status">
+          <span class="status-dot"></span>
+          <span id="service-status">Đang kiểm tra API</span>
+        </div>
+      </aside>
+
+      <main>
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">HỆ THỐNG THƯ VIỆN</p>
+            <h1 id="page-title">Danh mục sách</h1>
+          </div>
+          <button class="primary" id="open-reservation">Đặt mượn sách</button>
+        </header>
+
+        <section class="view active" id="books-view">
+          <div class="toolbar">
+            <label class="search">
+              <span>Tìm kiếm</span>
+              <input id="book-search" type="search" placeholder="Tên sách, tác giả hoặc ISBN" />
+            </label>
+          </div>
+          <div class="stats" id="book-stats"></div>
+          <div class="book-grid" id="book-grid"></div>
+        </section>
+
+        <section class="view" id="reservations-view">
+          <div class="toolbar">
+            <label class="search">
+              <span>Người dùng</span>
+              <select id="reservation-user"></select>
+            </label>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Mã</th><th>Sách</th><th>Trạng thái</th><th>Thời gian</th><th>Thao tác</th></tr>
+              </thead>
+              <tbody id="reservation-table"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="view" id="management-view">
+          <div class="management-grid">
+            <form class="card" id="book-form">
+              <h2>Thêm sách mới</h2>
+              <label>Tên sách<input name="title" required /></label>
+              <label>Tác giả<input name="author" required /></label>
+              <label>ISBN<input name="isbn" required /></label>
+              <label>Số bản<input name="total_copies" type="number" min="1" value="1" required /></label>
+              <button class="primary" type="submit">Thêm sách</button>
+            </form>
+            <form class="card" id="user-form">
+              <h2>Thêm người dùng</h2>
+              <label>Họ và tên<input name="name" required /></label>
+              <label>Email<input name="email" type="email" required /></label>
+              <button class="primary" type="submit">Tạo người dùng</button>
+            </form>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <dialog id="reservation-dialog">
+      <form id="reservation-form" method="dialog">
+        <div class="dialog-header">
+          <h2>Đặt mượn sách</h2>
+          <button type="button" class="icon-button" id="close-dialog">Đóng</button>
+        </div>
+        <label>Người dùng<select name="user_id" id="dialog-user" required></select></label>
+        <label>Sách<select name="book_id" id="dialog-book" required></select></label>
+        <button class="primary" type="submit">Gửi yêu cầu</button>
+      </form>
+    </dialog>
+    <div id="toast" class="toast"></div>
+    <script src="https://cdn.jsdelivr.net/npm/@microsoft/signalr@10.0.0/dist/browser/signalr.js"></script>
+    <script src="/app.js"></script>
+  </body>
+</html>

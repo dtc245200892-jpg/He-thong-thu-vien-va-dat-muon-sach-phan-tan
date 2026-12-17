@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+option csharp_namespace = "Library.Grpc";
+package library.inventory;
+
+service InventoryService {
+  rpc GetBookAvailability (GetBookAvailabilityRequest) returns (GetBookAvailabilityReply);
+}
+
+message GetBookAvailabilityRequest {
+  int32 book_id = 1;
+}
+
+message GetBookAvailabilityReply {
+  int32 book_id = 1;
+  bool available = 2;
+  int32 available_copies = 3;
+}
