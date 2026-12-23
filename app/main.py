@@ -130,7 +130,12 @@ def create_reservation(payload: ReservationCreate, session: Session = Depends(ge
     if session.get(Book, payload.book_id) is None:
         raise HTTPException(status_code=404, detail="Khong tim thay sach")
 
-    reservation = Reservation(user_id=payload.user_id, book_id=payload.book_id, status="Pending")
+    reservation = Reservation(
+        user_id=payload.user_id,
+        book_id=payload.book_id,
+        status="Pending",
+        priority=payload.priority,
+    )
     session.add(reservation)
     session.flush()
     session.add(OutboxEvent(reservation_id=reservation.id))

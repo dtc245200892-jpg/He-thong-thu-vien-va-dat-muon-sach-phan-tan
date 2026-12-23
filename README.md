@@ -12,7 +12,8 @@ docker compose up --build
 
 API: <http://localhost:8000>  
 Swagger UI: <http://localhost:8000/docs>  
-RabbitMQ Management: <http://localhost:15672> (tai khoan `library`, mat khau `library`)
+RabbitMQ Management: <http://localhost:15672> (tai khoan `guest`, mat khau `guest`)
+API va worker trong Docker dung tai khoan noi bo `library/library` de ket noi AMQP.
 
 Du lieu thu nghiem duoc tao khi API khoi dong: hai nguoi dung (ID 1, 2) va ba dau sach (ID 1-3). API va worker dung chung PostgreSQL. Yeu cau dat muon duoc ghi cung outbox trong mot giao dich, sau do worker day vao RabbitMQ va cap nhat trang thai.
 
@@ -76,3 +77,35 @@ Test bao phu dat thanh cong, het ton, chuyen trang thai, du lieu can du va xu ly
 - Email nguoi dung phai dung dinh dang; ten, ten sach, tac gia va ISBN khong duoc de trong hoac chi gom khoang trang.
 
 Docker Compose la cach chay day du ca PostgreSQL va RabbitMQ.
+
+## Noi dung chuong 6: xu ly bat dong bo bang hang doi
+
+Ban dat muon o `/reservations` luon tra ve HTTP `202 Accepted` va trang thai ban dau `Pending`.
+API luu yeu cau cung mot `OutboxEvent` trong cung transaction PostgreSQL. Vong lap gui
+outbox se dong goi thong tin vao RabbitMQ; worker nhan va xu ly sau, nen API khong cho
+ket qua kiem tra ton kho.
+
+Truong `priority` trong request dat muon co gia tri mac dinh `5`, cho phep trong khoang
+`1-10`. Outbox day thong diep JSON va dat cung muc uu tien vao message property cua
+RabbitMQ. Hàng đợi `reservation_requests` duoc khai bao voi `x-max-priority=10`.
+
+Vi du tao yeu cau uu tien cao:
+
+```bash
+curl -X POST http://localhost:8000/reservations \
+  -H "Content-Type: application/json" \
+  -d '{"user_id":1,"book_id":1,"priority":9}'
+```
+
+Worker dung ACK thu cong:
+
+- Xu ly thanh cong: `basic_ack`, thong diep duoc loai khoi hang doi.
+- Du lieu thong diep sai: `basic_nack(..., requeue=False)`, bo qua va ghi log.
+- Loi tam thoi: `basic_nack(..., requeue=True)`, dua thong diep lai queue de thu lai.
+- Xu ly trung: `process_reservation` chi thay doi Pending sang Reserved/Rejected mot lan;
+  cac thong diep lap lai khong giam ton kho them lan nua.
+
+Khong nen khoi dong nhieu worker voi muc dich quan sat cung mot thong diep: RabbitMQ
+chia thong diep cho cac competing consumers, moi thong diep chi giao cho mot worker.
+Dung fanout exchange rieng trong chuong 7 neu can phat mot su kien cho nhieu worker
+log, thong bao va thanh phan khac cung nhan thong diep.

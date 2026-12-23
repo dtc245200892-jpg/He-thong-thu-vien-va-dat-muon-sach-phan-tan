@@ -53,6 +53,7 @@ class UserRead(BaseModel):
 class ReservationCreate(BaseModel):
     user_id: int = Field(gt=0)
     book_id: int = Field(gt=0)
+    priority: int = Field(default=5, ge=1, le=10)
 
 
 class ReservationRead(BaseModel):
@@ -62,4 +63,5 @@ class ReservationRead(BaseModel):
     user_id: int
     book_id: int
     status: str
+    priority: int
     created_at: datetime

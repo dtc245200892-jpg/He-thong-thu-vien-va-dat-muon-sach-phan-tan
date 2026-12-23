@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from app.config import RABBITMQ_URL, RESERVATION_QUEUE
 from app.db import Base, SessionLocal, engine
-from app.models import OutboxEvent
+from app.models import OutboxEvent, Reservation
 from app.services import ReservationNotFound, process_reservation
 
 
@@ -20,7 +20,11 @@ def connect_rabbitmq():
     parameters = pika.URLParameters(RABBITMQ_URL)
     connection = pika.BlockingConnection(parameters)
     channel = connection.channel()
-    channel.queue_declare(queue=RESERVATION_QUEUE, durable=True)
+    channel.queue_declare(
+        queue=RESERVATION_QUEUE,
+        durable=True,
+        arguments={"x-max-priority": 10},
+    )
     return connection, channel
 
 
@@ -32,13 +36,30 @@ def dispatch_outbox() -> None:
                     select(OutboxEvent).where(OutboxEvent.dispatched.is_(False)).order_by(OutboxEvent.id).limit(50)
                 ).all()
                 for event in events:
+                    reservation = session.get(Reservation, event.reservation_id)
+                    if reservation is None:
+                        logger.warning(
+                            "Khong tim thay yeu cau #%s tu outbox; bo qua event",
+                            event.reservation_id,
+                        )
+                        event.dispatched = True
+                        continue
                     connection, channel = connect_rabbitmq()
                     channel.confirm_delivery()
                     channel.basic_publish(
                         exchange="",
                         routing_key=RESERVATION_QUEUE,
-                        body=json.dumps({"reservation_id": event.reservation_id}),
-                        properties=pika.BasicProperties(delivery_mode=2, content_type="application/json"),
+                        body=json.dumps(
+                            {
+                                "reservation_id": event.reservation_id,
+                                "priority": reservation.priority,
+                            }
+                        ),
+                        properties=pika.BasicProperties(
+                            delivery_mode=2,
+                            content_type="application/json",
+                            priority=reservation.priority,
+                        ),
                     )
                     connection.close()
                     event.dispatched = True
@@ -53,8 +74,11 @@ def handle_message(channel, method, properties, body) -> None:
     try:
         payload = json.loads(body)
         reservation_id = payload["reservation_id"]
+        priority = payload.get("priority", 5)
         if type(reservation_id) is not int or reservation_id < 1:
             raise ValueError("reservation_id phai la so nguyen duong")
+        if type(priority) is not int or not 1 <= priority <= 10:
+            raise ValueError("priority phai la so nguyen trong khoang 1-10")
     except (json.JSONDecodeError, UnicodeDecodeError, KeyError, TypeError, ValueError) as error:
         logger.warning("Message dat muon khong hop le; bo qua: %s", error)
         channel.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
@@ -70,7 +94,12 @@ def handle_message(channel, method, properties, body) -> None:
         logger.exception("Xu ly yeu cau #%s that bai; dua message vao hang doi lai", reservation_id)
         channel.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
     else:
-        logger.info("Yeu cau #%s duoc xu ly: %s", reservation_id, result)
+        logger.info(
+            "Yeu cau #%s duoc xu ly: %s (priority=%s)",
+            reservation_id,
+            result,
+            priority,
+        )
         channel.basic_ack(delivery_tag=method.delivery_tag)
 
 
