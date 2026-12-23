@@ -43,12 +43,14 @@ class Reservation(Base):
             "status IN ('Pending', 'Reserved', 'Rejected', 'Borrowed', 'Returned')",
             name="ck_reservations_status",
         ),
+        CheckConstraint("priority BETWEEN 1 AND 10", name="ck_reservations_priority"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     book_id: Mapped[int] = mapped_column(ForeignKey("books.id"), index=True)
     status: Mapped[str] = mapped_column(String(16), default="Pending", index=True)
+    priority: Mapped[int] = mapped_column(Integer, default=5)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     user: Mapped[User] = relationship(back_populates="reservations")
     book: Mapped[Book] = relationship(back_populates="reservations")
